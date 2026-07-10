@@ -43,7 +43,7 @@
       transform: scale(var(--scale));
       transform-origin: top left;
       overflow: hidden;
-      background: #f2e5c5 url("assets/final_bg.jpg") center/cover no-repeat;
+      background: #f2e5c5 url("final_bg.jpg") center/cover no-repeat;
       box-shadow: 0 18px 55px rgba(0, 0, 0, .38);
       isolation: isolate;
       touch-action: pan-y;
@@ -398,23 +398,31 @@
     }
 
   </style>
+    <!-- Microsoft Clarity -->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "xk3tlzfcl2");
+    </script>
 </head>
 <body>
   <div class="stage-shell" id="stageShell">
     <main class="stage" id="stage" aria-label="Rapido monsoon slideshow">
-      <img class="brand" src="assets/rapido-logo.png" alt="Rapido" />
+      <img class="brand" src="rapido-logo.png" alt="Rapido" />
 
       <div class="headline-area" aria-live="polite">
-        <img class="headline is-active" id="headline1" src="assets/text-image1.png" alt="For every puddle you slipped into" />
-        <img class="headline" id="headline2" src="assets/text-image2.png" alt="For every game that got ruined" />
+        <img class="headline is-active" id="headline1" src="text-image1.png" alt="For every puddle you slipped into" />
+        <img class="headline" id="headline2" src="text-image2.png" alt="For every game that got ruined" />
       </div>
 
       <div class="book-wrap" id="bookWrap" aria-label="Two-page slideshow">
-        <img class="book-frame" src="assets/final.png" alt="Open vintage book" />
+        <img class="book-frame" src="final.png" alt="Open vintage book" />
         <div class="page-viewport">
           <div class="page-track" id="pageTrack">
-            <img class="slide-page" src="assets/paper1.png" alt="A child near a rain puddle" />
-            <img class="slide-page" src="assets/paper2.png" alt="A child waiting for rain to stop" />
+            <img class="slide-page" src="paper1.png" alt="A child near a rain puddle" />
+            <img class="slide-page" src="paper2.png" alt="A child waiting for rain to stop" />
           </div>
         </div>
         <canvas id="rainCanvas" width="220" height="243" aria-hidden="true"></canvas>
@@ -431,12 +439,12 @@
         <button class="hand-btn" id="nextBtn" type="button" aria-label="Next page" title="Next page">→</button>
       </nav>
 
-      <audio id="music" src="assets/monsoon-music.mp3" autoplay loop preload="auto" playsinline></audio>
+      <audio id="music" src="monsoon-music.mp3" autoplay loop preload="auto" playsinline></audio>
 
       <div class="popup-overlay" id="popupOverlay" role="dialog" aria-modal="true" aria-label="Rapido booking message" aria-hidden="true">
-        <a class="popup-link" href="https://www.rapido.bike/" target="_blank" rel="noopener noreferrer" aria-label="Open Rapido website">
+        <a class="popup-link" href="https://www.rapido.bike/" target="_blank" rel="noopener noreferrer" aria-label="Open Rapido website" onclick="window.trackCTA && window.trackCTA()">
           <div class="popup-card">
-            <img class="popup-image" id="popupImage" src="assets/popup.png" alt="We’ve got you covered in every way possible. Book now." />
+            <img class="popup-image" id="popupImage" src="popup.png" alt="We’ve got you covered in every way possible. Book now." />
             <canvas id="popupRainCanvas" aria-hidden="true"></canvas>
           </div>
         </a>
@@ -447,6 +455,49 @@
 
   <script>
     (() => {
+      /* ================= TRACKING ================= */
+      const SHEET_URL = "https://script.google.com/macros/s/AKfycbxRj5tcPEuCORd9CcMg4yojfKTB3qjazBMvzODJmpsO-8Xm3SPRzPxg6DkQjNXuokGiRg/exec";
+      const CAMPAIGN = "monsoon_book_2025";
+      const uid = new URLSearchParams(window.location.search).get('uid') || 'unknown';
+      const city = new URLSearchParams(window.location.search).get('city') || 'unknown';
+
+      if (window.clarity) {
+        clarity("set", "uid", uid);
+        clarity("set", "campaign", CAMPAIGN);
+        clarity("set", "city", city);
+      }
+
+      function logEvent(eventName) {
+        if (window.clarity) { clarity("event", eventName); }
+        try {
+          fetch(SHEET_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              timestamp: new Date().toLocaleString('en-IN', {timeZone: 'Asia/Kolkata'}),
+              uid: uid,
+              campaign: CAMPAIGN,
+              event: eventName,
+              city: city
+            })
+          });
+        } catch(e) {}
+      }
+
+      const eventTracked = {};
+      function logOnce(eventName) {
+        if (eventTracked[eventName]) return;
+        eventTracked[eventName] = true;
+        logEvent(eventName);
+      }
+
+      logEvent("page_landed");
+      logOnce("page1_viewed");
+
+      /* expose CTA tracker for the popup link's onclick */
+      window.trackCTA = function() { logEvent("cta_clicked"); };
+
       const stage = document.getElementById('stage');
       const pageTrack = document.getElementById('pageTrack');
       const headline1 = document.getElementById('headline1');
@@ -536,6 +587,7 @@
           popupOverlay.classList.add('is-visible');
           popupOverlay.setAttribute('aria-hidden', 'false');
           syncControlsVisibility();
+          logOnce("popup_shown");
         });
       }
 
@@ -560,6 +612,9 @@
         hidePopup();
 
         page = target;
+
+        if (page === 0) logOnce("page1_viewed");
+        if (page === 1) logOnce("page2_viewed");
 
         requestAnimationFrame(() => {
           pageTrack.classList.toggle('show-page-2', page === 1);
